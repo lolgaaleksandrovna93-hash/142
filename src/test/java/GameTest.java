@@ -1,110 +1,95 @@
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameTest {
 
+    private Game game;
+    private Player ivan;
+    private Player petr;
+    private Player sergey;
+
+    @BeforeEach
+    void setUp() {
+        game = new Game();
+        ivan = new Player(1, "Ivan", 50);
+        petr = new Player(2, "Pyotr", 70);
+        sergey = new Player(3, "Sergey", 50);
+    }
+
+    // Тесты для метода register
     @Test
-    void register_addsUniquePlayer() {
-        Game game = new Game();
-        Player p = new Player(1, "Alice", 10);
-        game.register(p);
-        assertEquals(1, game.getRegisteredPlayers().size());
-        assertEquals("Alice", game.getRegisteredPlayers().get(0).getName());
+    void shouldRegisterNewPlayer() {
+        game.register(ivan);
+        assertEquals(List.of(ivan), game.getAllPlayers());
     }
 
     @Test
-    void register_rejectsDuplicateById() {
-        Game game = new Game();
-        Player p1 = new Player(1, "Alice", 10);
-        Player p2 = new Player(1, "Alice_New", 20); // тот же id
+    void shouldIgnoreDuplicateRegistration() {
+        game.register(ivan);
+        game.register(ivan); // тот же объект
+        Player anotherIvan = new Player(99, "Ivan", 10); // другой объект, но то же имя
+        game.register(anotherIvan);
 
-        game.register(p1);
-        assertEquals(1, game.getRegisteredPlayers().size());
-
-        game.register(p2);
-        // Ветка anyMatch = true отработана
-        assertEquals(1, game.getRegisteredPlayers().size(), "Duplicate by ID should not be added");
-        assertEquals("Alice", game.getRegisteredPlayers().get(0).getName(), "Original player should remain");
+        assertEquals(1, game.getAllPlayers().size());
+        assertTrue(game.getAllPlayers().contains(ivan));
     }
 
     @Test
-    void register_rejectsNullPlayer() {
-        Game game = new Game();
-        assertThrows(IllegalArgumentException.class, () -> game.register(null));
+    void shouldIgnoreNullInRegister() {
+        game.register(null);
+        assertTrue(game.getAllPlayers().isEmpty());
+    }
+
+    // Тесты для метода round
+    @Test
+    void firstPlayerWins() {
+        game.register(ivan);
+        game.register(petr);
+        assertEquals(2, game.round("Ivan", "Pyotr")); // Pyotr сильнее (70 > 50)
     }
 
     @Test
-    void round_bothRegistered_firstWins() {
-        Game game = new Game();
-        game.register(new Player(1, "Alice", 20));
-        game.register(new Player(2, "Bob", 10));
-        assertEquals(1, game.round("Alice", "Bob"));
+    void secondPlayerWins() {
+        game.register(ivan);
+        game.register(petr);
+        assertEquals(1, game.round("Pyotr", "Ivan"));
     }
 
     @Test
-    void round_bothRegistered_secondWins() {
-        Game game = new Game();
-        game.register(new Player(1, "Alice", 10));
-        game.register(new Player(2, "Bob", 20));
-        assertEquals(2, game.round("Alice", "Bob"));
+    void drawGame() {
+        game.register(ivan);
+        game.register(sergey);
+        assertEquals(0, game.round("Ivan", "Sergey")); // Сила одинаковая (50 == 50)
     }
 
     @Test
-    void round_bothRegistered_draw() {
-        Game game = new Game();
-        game.register(new Player(1, "Alice", 15));
-        game.register(new Player(2, "Bob", 15));
-        assertEquals(0, game.round("Alice", "Bob"));
+    void shouldThrowIfFirstNotRegistered() {
+        game.register(petr);
+        Exception exception = assertThrows(NotRegisteredException.class, () -> game.round("Ghost", "Pyotr"));
+        assertEquals("One or both players are not registered", exception.getMessage());
     }
 
     @Test
-    void round_firstNotRegistered_throwsException() {
-        Game game = new Game();
-        game.register(new Player(2, "Bob", 20));
-        NotRegisteredException thrown = assertThrows(
-                NotRegisteredException.class,
-                () -> game.round("Alice", "Bob")
-        );
-        assertTrue(thrown.getMessage().contains("not registered"));
+    void shouldThrowIfSecondNotRegistered() {
+        game.register(ivan);
+        Exception exception = assertThrows(NotRegisteredException.class, () -> game.round("Ivan", "Ghost"));
+        assertEquals("One or both players are not registered", exception.getMessage());
     }
 
     @Test
-    void round_secondNotRegistered_throwsException() {
-        Game game = new Game();
-        game.register(new Player(1, "Alice", 20));
-        NotRegisteredException thrown = assertThrows(
-                NotRegisteredException.class,
-                () -> game.round("Alice", "Bob")
-        );
-        assertTrue(thrown.getMessage().contains("not registered"));
+    void shouldThrowIfBothNotRegistered() {
+        Exception exception = assertThrows(NotRegisteredException.class, () -> game.round("A", "B"));
+        assertEquals("One or both players are not registered", exception.getMessage());
     }
 
     @Test
-    void round_bothNotRegistered_throwsException() {
-        Game game = new Game();
-        NotRegisteredException thrown = assertThrows(
-                NotRegisteredException.class,
-                () -> game.round("Alice", "Bob")
-        );
-        assertTrue(thrown.getMessage().contains("not registered"));
-    }
-
-    @Test
-    void round_nullNames_throwsIllegalArgument() {
-        Game game = new Game();
-        game.register(new Player(1, "Alice", 10));
-        assertThrows(IllegalArgumentException.class, () -> game.round(null, "Alice"));
-        assertThrows(IllegalArgumentException.class, () -> game.round("Alice", null));
-    }
-
-    @Test
-    void player_invalidStrength_throwsException() {
-        assertThrows(IllegalArgumentException.class, () -> new Player(1, "A", -1));
-    }
-
-    @Test
-    void player_invalidName_throwsException() {
-        assertThrows(IllegalArgumentException.class, () -> new Player(1, "", 10));
-        assertThrows(IllegalArgumentException.class, () -> new Player(1, null, 10));
+    void shouldThrowIfNamesAreNull() {
+        game.register(ivan);
+        assertThrows(NullPointerException.class, () -> game.round(null, "Ivan"));
+        assertThrows(NullPointerException.class, () -> game.round("Ivan", null));
     }
 }

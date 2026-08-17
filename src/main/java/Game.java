@@ -1,52 +1,47 @@
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
+import java.util.Objects;
 
 public class Game {
-    private final List<Player> registeredPlayers = new ArrayList<>();
+    // Храним в списке. Для поиска по имени будем использовать Stream API или цикл.
+    private final List<Player> players = new ArrayList<>();
 
     /**
-     * Регистрирует игрока, если он ещё не зарегистрирован.
+     * Регистрация игрока. Дубликаты по имени игнорируются.
      */
     public void register(Player player) {
-        if (player == null) {
-            throw new IllegalArgumentException("player must not be null");
+        if (player == null || isAlreadyRegistered(player.getName())) {
+            return;
         }
-        // Проверка на дубли по id (можно по имени, но id логичнее)
-        if (registeredPlayers.stream().anyMatch(p -> p.getId() == player.getId())) {
-            return; // или выбросить исключение, если требуется строгое поведение
+        players.add(player);
+    }
+
+    private boolean isAlreadyRegistered(String name) {
+        for (Player p : players) {
+            if (p.getName().equals(name)) {
+                return true;
+            }
         }
-        registeredPlayers.add(player);
+        return false;
     }
 
     /**
-     * Проводит раунд между двумя игроками по их именам.
-     * Возвращает:
-     *  0 — ничья
-     *  1 — победа первого
-     *  2 — победа второго
+     * Проведение раунда между двумя игроками по именам.
      *
-     * @throws NotRegisteredException если хотя бы один из игроков не зарегистрирован
+     * @return 0 - ничья, 1 - победил первый, 2 - победил второй
+     * @throws NotRegisteredException если хотя бы один игрок не найден
      */
     public int round(String playerName1, String playerName2) {
-        if (playerName1 == null || playerName2 == null) {
-            throw new IllegalArgumentException("player names must not be null");
-        }
+        Objects.requireNonNull(playerName1);
+        Objects.requireNonNull(playerName2);
 
-        Optional<Player> p1Opt = registeredPlayers.stream()
-                .filter(p -> p.getName().equals(playerName1))
-                .findFirst();
+        Player p1 = findByName(playerName1);
+        Player p2 = findByName(playerName2);
 
-        Optional<Player> p2Opt = registeredPlayers.stream()
-                .filter(p -> p.getName().equals(playerName2))
-                .findFirst();
-
-        if (p1Opt.isEmpty() || p2Opt.isEmpty()) {
+        if (p1 == null || p2 == null) {
             throw new NotRegisteredException("One or both players are not registered");
         }
-
-        Player p1 = p1Opt.get();
-        Player p2 = p2Opt.get();
 
         int s1 = p1.getStrength();
         int s2 = p2.getStrength();
@@ -60,8 +55,19 @@ public class Game {
         }
     }
 
-    // Для тестов удобно иметь геттер (не обязателен по ТЗ)
-    public List<Player> getRegisteredPlayers() {
-        return new ArrayList<>(registeredPlayers);
+    private Player findByName(String name) {
+        for (Player p : players) {
+            if (p.getName().equals(name)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Возвращает неизменяемую копию списка для тестов.
+     */
+    public List<Player> getAllPlayers() {
+        return Collections.unmodifiableList(new ArrayList<>(players));
     }
 }
